@@ -1,0 +1,586 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Sistem Absensi Wajah</title>
+		<!-- Bootstrap 5 CSS -->
+		<link
+			href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
+			rel="stylesheet"
+		/>
+		<!-- Google Fonts -->
+		<link
+			href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap"
+			rel="stylesheet"
+		/>
+		<!-- SweetAlert2 -->
+		<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+		<style>
+			body {
+				font-family: "Poppins", sans-serif;
+				background: #f0f2f5;
+				height: 100vh;
+				overflow-x: hidden;
+			}
+			.main-container {
+				max-width: 500px;
+				margin: 0 auto;
+				padding: 20px;
+				min-height: 100vh;
+				background: white;
+				box-shadow: 0 0 20px rgba(0, 0, 0, 0.05);
+				position: relative;
+			}
+			.header {
+				text-align: center;
+				margin-bottom: 30px;
+				padding-top: 20px;
+			}
+			.header h2 {
+				font-weight: 600;
+				color: #2c3e50;
+			}
+			.menu-card {
+				cursor: pointer;
+				transition:
+					transform 0.2s,
+					box-shadow 0.2s;
+				border: none;
+				border-radius: 15px;
+				background: linear-gradient(145deg, #ffffff, #e6e6e6);
+				box-shadow:
+					5px 5px 10px #d9d9d9,
+					-5px -5px 10px #ffffff;
+				margin-bottom: 20px;
+			}
+			.menu-card:hover {
+				transform: translateY(-5px);
+				box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+			}
+			.menu-icon {
+				font-size: 3rem;
+				margin-bottom: 10px;
+			}
+			.video-container {
+				position: relative;
+				width: 100%;
+				height: 350px;
+				background: #000;
+				border-radius: 15px;
+				overflow: hidden;
+				margin-bottom: 15px;
+			}
+			video {
+				width: 100%;
+				height: 100%;
+				object-fit: cover;
+			}
+			canvas {
+				position: absolute;
+				top: 0;
+				left: 0;
+			}
+			.hidden {
+				display: none !important;
+			}
+			.btn-custom {
+				border-radius: 50px;
+				padding: 10px 30px;
+				font-weight: 600;
+				width: 100%;
+			}
+			.loader-overlay {
+				position: fixed;
+				top: 0;
+				left: 0;
+				right: 0;
+				bottom: 0;
+				background: rgba(255, 255, 255, 0.9);
+				z-index: 9999;
+				display: flex;
+				flex-direction: column;
+				justify-content: center;
+				align-items: center;
+			}
+		</style>
+	</head>
+	<body>
+		<!-- LOADER -->
+		<div id="loader" class="loader-overlay">
+			<div class="spinner-border text-primary" role="status"></div>
+			<p class="mt-3">Memuat Model AI...</p>
+		</div>
+
+		<div class="main-container">
+			<!-- CONFIG ALERT -->
+			<div
+				id="config-alert"
+				class="alert alert-warning"
+				style="display: none"
+			>
+				<strong>Konfigurasi Diperlukan!</strong> <br />
+				Silakan buka file index.html dan isi <code>API_URL</code> dengan
+				URL Web App Google Script Anda.
+			</div>
+
+			<!-- HEADER -->
+			<div class="header">
+				<h2>Sistem Absensi</h2>
+				<p class="text-muted">SMK Digital Indonesia</p>
+			</div>
+
+			<!-- HALAMAN: HOME -->
+			<div id="page-home">
+				<div class="row g-4">
+					<div class="col-12">
+						<div
+							class="card menu-card p-4 text-center"
+							onclick="goToLogin()"
+						>
+							<div class="menu-icon">📝</div>
+							<h4>Registrasi Wajah</h4>
+							<p class="text-muted small">
+								Daftarkan data wajah siswa baru
+							</p>
+						</div>
+					</div>
+					<div class="col-12">
+						<div
+							class="card menu-card p-4 text-center"
+							onclick="goToPresensi()"
+						>
+							<div class="menu-icon">📷</div>
+							<h4>Mulai Presensi</h4>
+							<p class="text-muted small">
+								Scan wajah untuk absen
+							</p>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- HALAMAN: LOGIN ADMIN -->
+			<div id="page-login" class="hidden">
+				<button
+					class="btn btn-sm btn-outline-secondary mb-3"
+					onclick="goHome()"
+				>
+					← Kembali
+				</button>
+				<h3 class="mb-4">Login Admin</h3>
+				<div class="mb-3">
+					<label>Username</label>
+					<input
+						type="text"
+						id="login-user"
+						class="form-control"
+						placeholder="admin"
+					/>
+				</div>
+				<div class="mb-3">
+					<label>Password</label>
+					<input
+						type="password"
+						id="login-pass"
+						class="form-control"
+						placeholder="admin"
+					/>
+				</div>
+				<button
+					class="btn btn-primary btn-custom"
+					onclick="processLogin()"
+				>
+					Masuk
+				</button>
+			</div>
+
+			<!-- HALAMAN: REGISTRASI -->
+			<div id="page-register" class="hidden">
+				<button
+					class="btn btn-sm btn-outline-secondary mb-3"
+					onclick="goHome()"
+				>
+					← Menu Utama
+				</button>
+				<h4 class="mb-3">Registrasi Siswa</h4>
+
+				<div class="mb-3">
+					<input
+						type="text"
+						id="reg-nama"
+						class="form-control mb-2"
+						placeholder="Nama Lengkap"
+					/>
+					<input
+						type="number"
+						id="reg-nis"
+						class="form-control"
+						placeholder="Nomor Induk Siswa (NIS)"
+					/>
+				</div>
+
+				<div class="video-container">
+					<video id="video-reg" autoplay muted playsinline></video>
+					<!-- Canvas untuk overlay deteksi -->
+					<canvas id="canvas-reg"></canvas>
+				</div>
+
+				<button
+					id="btn-capture-reg"
+					class="btn btn-success btn-custom"
+					onclick="captureAndRegister()"
+				>
+					📸 Ambil Foto & Simpan
+				</button>
+			</div>
+
+			<!-- HALAMAN: PRESENSI -->
+			<div id="page-presensi" class="hidden">
+				<button
+					class="btn btn-sm btn-outline-secondary mb-3"
+					onclick="goHome()"
+				>
+					← Menu Utama
+				</button>
+				<h4 class="mb-3">Presensi Harian</h4>
+				<p class="small text-muted">Arahkan wajah ke kamera.</p>
+
+				<div class="video-container">
+					<video
+						id="video-presensi"
+						autoplay
+						muted
+						playsinline
+					></video>
+					<canvas id="canvas-presensi"></canvas>
+				</div>
+
+				<button
+					id="btn-verif"
+					class="btn btn-primary btn-custom"
+					onclick="verifyFace()"
+				>
+					🔍 Verifikasi Wajah
+				</button>
+			</div>
+		</div>
+
+		<!-- Face API JS -->
+		<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+
+		<script>
+			// --- KONFIGURASI API ---
+			// GANTI URL INI DENGAN URL DEPLOYMENT GOOGLE SCRIPT ANDA
+			const API_URL =
+				"https://script.google.com/macros/s/AKfycbw0r2woMHmtvV7c-kacD6aGMLnfF92ye9A3PJhG7XHmvN1JQ4zxY1F1d2KIdTniZMuK/exec";
+
+			// --- STATE VARIABLES ---
+			let currentStream = null;
+			let labeledFaceDescriptors = [];
+			let faceMatcher = null;
+			let isModelsLoaded = false;
+
+			// --- INISIALISASI ---
+			window.onload = async () => {
+				if (
+					API_URL === "URL_GOOGLE_SCRIPT_WEB_APP_ANDA_DISINI" ||
+					API_URL === ""
+				) {
+					document.getElementById("config-alert").style.display =
+						"block";
+				}
+
+				try {
+					await loadModels();
+					document.getElementById("loader").classList.add("hidden");
+					isModelsLoaded = true;
+				} catch (err) {
+					alert("Gagal memuat model AI: " + err);
+				}
+			};
+
+			async function loadModels() {
+				const MODEL_URL =
+					"https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/";
+				await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+				await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
+				await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
+			}
+
+			// --- HELPER API CALL ---
+			async function callApi(action, payload = {}, method = "POST") {
+				if (API_URL.includes("URL_GOOGLE_SCRIPT")) {
+					Swal.fire(
+						"Error Konfigurasi",
+						"API_URL belum diset di file index.html",
+						"error",
+					);
+					throw new Error("API URL Not Set");
+				}
+
+				let url = API_URL;
+				let options = {
+					method: method,
+					redirect: "follow",
+				};
+
+				if (method === "GET") {
+					url += `?action=${action}`;
+				} else {
+					// Untuk POST, kita kirim data sebagai text/plain agar tidak kena Preflight Check CORS
+					// Google Apps Script akan membacanya via e.postData.contents
+					payload.action = action;
+					options.body = JSON.stringify(payload);
+					options.headers = {
+						"Content-Type": "text/plain;charset=utf-8",
+					};
+				}
+
+				try {
+					const response = await fetch(url, options);
+					const json = await response.json();
+					return json;
+				} catch (error) {
+					console.error("API Error:", error);
+					return {
+						success: false,
+						message: "Koneksi ke server gagal.",
+					};
+				}
+			}
+
+			// --- NAVIGASI ---
+			function hideAllPages() {
+				document.getElementById("page-home").classList.add("hidden");
+				document.getElementById("page-login").classList.add("hidden");
+				document
+					.getElementById("page-register")
+					.classList.add("hidden");
+				document
+					.getElementById("page-presensi")
+					.classList.add("hidden");
+				stopCamera();
+			}
+
+			function goHome() {
+				hideAllPages();
+				document.getElementById("page-home").classList.remove("hidden");
+			}
+
+			function goToLogin() {
+				hideAllPages();
+				document
+					.getElementById("page-login")
+					.classList.remove("hidden");
+			}
+
+			// --- LOGIN LOGIC ---
+			async function processLogin() {
+				const u = document.getElementById("login-user").value;
+				const p = document.getElementById("login-pass").value;
+
+				Swal.fire({
+					title: "Memeriksa...",
+					didOpen: () => Swal.showLoading(),
+				});
+
+				const res = await callApi("loginAdmin", {
+					username: u,
+					password: p,
+				});
+				Swal.close();
+
+				if (res.success) {
+					hideAllPages();
+					document
+						.getElementById("page-register")
+						.classList.remove("hidden");
+					startCamera("video-reg");
+				} else {
+					Swal.fire("Gagal", res.message, "error");
+				}
+			}
+
+			// --- KAMERA HELPER ---
+			async function startCamera(videoElementId) {
+				const video = document.getElementById(videoElementId);
+				try {
+					currentStream = await navigator.mediaDevices.getUserMedia({
+						video: {},
+					});
+					video.srcObject = currentStream;
+				} catch (err) {
+					Swal.fire(
+						"Error",
+						"Tidak dapat mengakses kamera.",
+						"error",
+					);
+				}
+			}
+
+			function stopCamera() {
+				if (currentStream) {
+					currentStream.getTracks().forEach((track) => track.stop());
+					currentStream = null;
+				}
+			}
+
+			// --- REGISTRASI LOGIC ---
+			async function captureAndRegister() {
+				const nama = document.getElementById("reg-nama").value;
+				const nis = document.getElementById("reg-nis").value;
+				const video = document.getElementById("video-reg");
+
+				if (!nama || !nis) {
+					return Swal.fire("Warning", "Isi Nama dan NIS!", "warning");
+				}
+
+				// Deteksi Wajah
+				const detections = await faceapi
+					.detectSingleFace(
+						video,
+						new faceapi.TinyFaceDetectorOptions(),
+					)
+					.withFaceLandmarks()
+					.withFaceDescriptor();
+
+				if (!detections) {
+					return Swal.fire(
+						"Gagal",
+						"Wajah tidak terdeteksi! Pastikan pencahayaan cukup.",
+						"error",
+					);
+				}
+
+				// Convert Float32Array to regular Array for storage
+				const descriptorArray = Array.from(detections.descriptor);
+
+				Swal.fire({
+					title: "Menyimpan...",
+					text: "Jangan tutup halaman ini.",
+					allowOutsideClick: false,
+					didOpen: () => Swal.showLoading(),
+				});
+
+				const res = await callApi("simpanSiswa", {
+					nama: nama,
+					nis: nis,
+					descriptor: descriptorArray,
+				});
+
+				if (res.success) {
+					Swal.fire(
+						"Berhasil",
+						"Siswa berhasil didaftarkan!",
+						"success",
+					).then(() => {
+						document.getElementById("reg-nama").value = "";
+						document.getElementById("reg-nis").value = "";
+					});
+				} else {
+					Swal.fire("Gagal", res.message, "error");
+				}
+			}
+
+			// --- PRESENSI LOGIC ---
+			async function goToPresensi() {
+				Swal.fire({
+					title: "Mengunduh Data Wajah...",
+					didOpen: () => Swal.showLoading(),
+				});
+
+				const res = await callApi("getDatabaseWajah", {}, "GET"); // GET request for loading data
+				Swal.close();
+
+				if (res.success) {
+					if (!res.data || res.data.length === 0) {
+						return Swal.fire(
+							"Info",
+							"Belum ada data siswa terdaftar.",
+							"info",
+						);
+					}
+
+					// Siapkan Matcher
+					labeledFaceDescriptors = res.data.map((d) => {
+						return new faceapi.LabeledFaceDescriptors(d.label, [
+							new Float32Array(d.descriptor),
+						]);
+					});
+					faceMatcher = new faceapi.FaceMatcher(
+						labeledFaceDescriptors,
+						0.6,
+					); // 0.6 adalah threshold jarak
+
+					hideAllPages();
+					document
+						.getElementById("page-presensi")
+						.classList.remove("hidden");
+					startCamera("video-presensi");
+				} else {
+					Swal.fire(
+						"Error",
+						res.message || "Gagal memuat data",
+						"error",
+					);
+				}
+			}
+
+			async function verifyFace() {
+				if (!faceMatcher) return;
+
+				const video = document.getElementById("video-presensi");
+
+				// Deteksi
+				const detections = await faceapi
+					.detectSingleFace(
+						video,
+						new faceapi.TinyFaceDetectorOptions(),
+					)
+					.withFaceLandmarks()
+					.withFaceDescriptor();
+
+				if (!detections) {
+					return Swal.fire(
+						"Gagal",
+						"Wajah tidak terdeteksi!",
+						"warning",
+					);
+				}
+
+				const bestMatch = faceMatcher.findBestMatch(
+					detections.descriptor,
+				);
+
+				if (bestMatch.label === "unknown") {
+					Swal.fire(
+						"Gagal",
+						"Wajah tidak dikenali dalam database.",
+						"error",
+					);
+				} else {
+					// Wajah dikenali
+					const label = bestMatch.label;
+
+					// Kirim ke backend
+					Swal.fire({
+						title: "Menyimpan Presensi...",
+						didOpen: () => Swal.showLoading(),
+					});
+
+					const res = await callApi("simpanPresensi", {
+						label: label,
+					});
+
+					if (res.success) {
+						Swal.fire("Berhasil!", res.message, "success");
+					} else {
+						Swal.fire("Gagal", res.message, "error");
+					}
+				}
+			}
+		</script>
+	</body>
+</html>
